@@ -1,22 +1,23 @@
 # x402.demo · Payment rails for software, not for humans with cards
 
-A working portfolio prototype that demonstrates the [x402](https://x402.org) HTTP-native payment protocol for AI agents. An LLM agent calls a paid research API; a server-managed wallet settles each call in stablecoin (USDC on Base Sepolia testnet) within seconds.
+A working portfolio prototype that demonstrates the [x402](https://x402.org) HTTP-native payment protocol for AI agents. An LLM agent calls a priced example API, and a server-managed wallet demonstrates settlement in USDC on Base Sepolia testnet. Its tools return synthetic records.
 
 **Live demo:** [x402-ai-agent-zeta.vercel.app](https://x402-ai-agent-zeta.vercel.app)
 
 ## What this demonstrates
 
-x402 is not a Stripe replacement for consumers. It is a payment rail for software buyers (AI agents, API callers) where card-network fees and merchant onboarding make sub-cent unit economics impossible.
+x402 is designed for programmatic access to digital resources. This prototype uses per-call pricing so that a developer can inspect the payment-required response, signed authorization, settlement and returned result.
 
-| | Card-network PSP | x402 |
+Examples beyond finance include weather APIs for logistics, geospatial lookups for construction planning, image conversion for creative tools and access to licensed learning resources. Those are adaptation ideas, not implemented integrations.
+
+| Design choice | Conventional checkout or usage billing | x402 per-request access |
 | --- | --- | --- |
-| Rails | Visa / Mastercard / ACH | USDC on Base or Solana |
-| Marginal fee | ~2.9% + $0.30 | Gas + small facilitator fee, well under 1¢ |
-| Viable minimum charge | ~$0.50 | $0.0001 (100 atomic USDC units) |
-| Settlement | T+1 to T+2 typical | Seconds, on-chain |
-| Buyer | Human with stored card | Wallet, often an autonomous agent |
-| Chargebacks, subs, refunds | First-class | Build separately |
-| Onboarding | Merchant account, KYC | Wallet address + facilitator URL |
+| Pricing | Standard domestic online card pricing in the US is, for example, 2.9% + $0.30 per successful transaction on [Stripe's published pricing page](https://stripe.com/payments/pricing). Other methods and custom prices differ. | Network, asset, facilitator and service-provider costs vary. Price the request and measure total cost before selecting a rail. |
+| Collection | A checkout session, prepaid balance or periodic aggregated usage invoice. | A signed authorization associated with a particular paid HTTP resource. |
+| Settlement | Depends on payment method, processor and payout configuration. | Depends on the chain and facilitator, including confirmation and failure handling. |
+| Operations | Established refund, billing and dispute flows where provided. | The application must define access rights, delivery evidence, retry handling and how disputes and refunds are handled. |
+
+This is not a claim that one rail is always cheaper, or that a wallet removes business onboarding, identity or compliance obligations.
 
 ## How the protocol handshake works
 
@@ -24,7 +25,7 @@ x402 is not a Stripe replacement for consumers. It is a payment rail for softwar
 2. Buyer signs an off-chain **EIP-3009 `transferWithAuthorization`** message binding amount, recipient, validAfter, validBefore, and a unique nonce. No gas yet.
 3. Buyer retries with an `X-PAYMENT` header carrying the signed authorization. Seller hands it to a facilitator (here, Coinbase x402) which verifies the signature and settles on-chain. Seller returns 200 with the resource and a settlement tx hash in `X-PAYMENT-RESPONSE`.
 
-The whole round trip completes in a few seconds on Base Sepolia.
+This is the earlier SDK-specific handshake implemented here, not a current x402 V2 conformance claim. [x402 V2](https://x402.org/x402-v2-launch/) uses PAYMENT-REQUIRED, PAYMENT-SIGNATURE and PAYMENT-RESPONSE headers. Verify the current [protocol documentation](https://docs.x402.org/introduction) before adapting this example.
 
 ## What is in this repo
 
@@ -63,8 +64,8 @@ Header names in this implementation (`X-PAYMENT`, `X-PAYMENT-RESPONSE`) follow t
 
 ## Notable engineering decisions
 
-- **GPT-4o is the default model.** Gemini Flash Lite is available in the dropdown but smaller models tend to refuse the "auto-authorize" instruction, breaking the one-click demo. Cost exposure is bounded by Vercel Spend Management plus the free AI Gateway credit pool.
-- **Auto-authorize on testnet.** The system prompt instructs the model to call the paid tool, take the 402, sign the authorization, and retry without asking the user. A mainnet variant should reinstate explicit confirmation per call.
+- **GPT-4o is the default model.** Gemini Flash Lite is available in the dropdown but smaller models tend to refuse the "auto-authorize" instruction, breaking the one-click demo. AI Gateway and hosting usage can incur costs; verify your project budget and usage limits before running the model-enabled demo.
+- **Auto-authorize on testnet.** The system prompt instructs the model to call the paid tool, take the 402, sign the authorization, and retry without asking the user. This is strictly a testnet demonstration. Do not use this automatic-signing flow with a real wallet or mainnet funds. A production implementation needs a separately reviewed authorization policy, explicit purchase scope, rate and budget controls, and reconciliation.
 - **402 handshake hidden from chat UI.** AI Elements labels the first 402 response as "Error" since its raw state is `output-error`. A duplicate-detection pass in `chat-demo.tsx` drops the first occurrence of any paid tool that gets retried, keeping the chat focused on the actual answer.
 - **On-chain feed via paginated `eth_getLogs`.** Base Sepolia's public RPC caps a single `eth_getLogs` call at 2,000 blocks; the route walks backwards in 1,900-block chunks (up to five) to surface roughly the last hour of incoming USDC Transfers.
 - **Atomic-units precision in chat output.** Every settled call appends a line in the form `Settled 0.005 USDC (5,000 atomic units) on Base Sepolia.` Tilde-approximation language is explicitly banned from the system prompt.
@@ -78,7 +79,7 @@ Header names in this implementation (`X-PAYMENT`, `X-PAYMENT-RESPONSE`) follow t
 - [`x402-mcp`](https://www.npmjs.com/package/x402-mcp) for the paid MCP server
 - viem for read-only Base Sepolia RPC calls
 - Tailwind 4, Instrument Serif + Geist Sans + Geist Mono
-- Base Sepolia testnet by default; switch to `base` mainnet via the `NETWORK` env var
+- Base Sepolia testnet only for this documented setup. Do not configure mainnet for the prototype.
 
 ## Running locally
 
@@ -104,7 +105,7 @@ App on [http://localhost:3000](http://localhost:3000). The seller wallet auto-re
 
 ## Cost ceiling
 
-The demo runs on testnet, so x402 payments themselves move no real money. Vercel AI Gateway is the only real cost surface, and Vercel Spend Management lets you cap monthly exposure to a flat dollar amount that auto-pauses the project on breach.
+The documented configuration uses testnet tokens, which have no intended monetary value. Hosting, inference, wallet services and other providers may still incur charges. Review their actual plans and limits; application budget controls are not a guarantee against every possible provider cost.
 
 ## Disclaimer
 
